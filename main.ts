@@ -11,12 +11,28 @@
 // ballot box as a government changed hands, and a spacecraft reaching an
 // asteroid. Ink black and signal red on bone paper, dateline top-left.
 
-import { copyFileSync, mkdirSync, statSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const source = new URL('./entry.png', import.meta.url);
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 const target = join(outDir, 'entry.png');
+
+// Refuse to ship a picture the gate would refuse: check the PNG signature
+// and read the IHDR dimensions before copying anything.
+const head = readFileSync(source).subarray(0, 24);
+const pngMagic = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+if (!pngMagic.every((byte, i) => head[i] === byte)) {
+  console.error('entry.png is not a PNG; the gate would refuse it');
+  process.exit(1);
+}
+const width = head.readUInt32BE(16);
+const height = head.readUInt32BE(20);
+if (width > 1024 || height > 1024) {
+  console.error(`entry.png is ${width}x${height}; the gate caps pictures at 1024x1024`);
+  process.exit(1);
+}
+console.log(`entry.png is a ${width}x${height} PNG`);
 
 mkdirSync(outDir, { recursive: true });
 copyFileSync(source, target);
